@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>سيد الاستغفار - برنامج الأذكار</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body { font-family: 'Amiri', serif; text-align: center; background: #f7f3e9; direction: rtl; }
+    .container { max-width: 700px; margin: auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    h1 { color: #2c3e50; }
+    #dhikrText { font-size: 20px; margin: 20px 0; }
+    button { padding: 10px 20px; margin: 10px; font-size: 16px; border: none; border-radius: 8px; cursor: pointer; background: #27ae60; color: white; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    #progressBarContainer { width: 100%; background: #eee; border-radius: 10px; margin: 15px 0; height: 20px; }
+    #progressBar { height: 100%; width: 0%; background: #27ae60; border-radius: 10px; }
+
+    /* تصميم الشهادة */
+    #certificate {
+      display:none;
+      padding: 40px;
+      border: 8px solid goldenrod;
+      background: #fcf8f2;
+      border-radius: 16px;
+      position: relative;
+      font-family: 'Amiri', serif;
+    }
+    #certificate h2 { color: #8e44ad; font-size: 32px; margin-bottom: 20px; }
+    #certificate p { font-size: 20px; margin: 10px 0; }
+    #certificate strong { font-size: 26px; color: #2c3e50; }
+
+    /* ختم ذهبي */
+    .seal {
+      width: 150px;
+      height: 150px;
+      border: 5px solid goldenrod;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: goldenrod;
+      font-weight: bold;
+      font-size: 14px;
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: radial-gradient(circle, #fff8dc, #fbeec1);
+      box-shadow: 0 0 15px rgba(218,165,32,0.6);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌿 برنامج سيد الاستغفار 🌿</h1>
+
+    <label>ادخل اسمك:</label>
+    <input type="text" id="username" placeholder="اكتب اسمك" />
+
+    <label>اختر مدة الورد:</label>
+    <select id="goalDays">
+      <option value="7">7 أيام</option>
+      <option value="30">30 يوم</option>
+      <option value="100">100 يوم</option>
+    </select>
+
+    <button onclick="startProgram()">ابدأ البرنامج</button>
+
+    <div id="programArea" style="display:none;">
+      <h2 id="stageTitle"></h2>
+      <p id="dayProgress"></p>
+      <div id="dhikrText"></div>
+      <div id="counter"></div>
+      <button id="incrementBtn" onclick="incrementDhikr()">ذكرت مرة واحدة</button>
+      <div id="progressBarContainer"><div id="progressBar"></div></div>
+    </div>
+
+    <div id="certificate"></div>
+  </div>
+
+  <script>
+    const stages = [
+      { text: "اللهم أنت ربي لا إله إلا أنت خلقتني وأنا عبدكوَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي؛ فَاغْفِرْ لِي؛ فَإِنَّهُ لاَ يَغْفِرُ الذُّنُوبَ إِلاَّ أَنْتَ(سيد الاستغفار)", count: 100, title: "المرحلة 1: سيد الاستغفار" },
+      { text: "سبحان الله", count: 100, title: "المرحلة 2: التسبيح" },
+      { text: "اللهم صل وسلم على نبينا محمد", count: 100, title: "المرحلة 3: الصلاة على النبي" },
+      { text: "أستغفر الله", count: 200, title: "المرحلة 4: الاستغفار" }
+    ];
+
+    let currentStage = 0;
+    let currentCount = 0;
+    let username = "";
+    let goalDays = 7;
+    let currentDay = 1;
+
+    function startProgram() {
+      username = document.getElementById("username").value.trim();
+      if(!username) { alert("من فضلك اكتب اسمك"); return; }
+      goalDays = parseInt(document.getElementById("goalDays").value);
+
+      const saved = JSON.parse(localStorage.getItem("dhikrProgress")) || {};
+      if(saved.username === username && saved.goalDays === goalDays){
+        currentDay = saved.currentDay;
+        if(currentDay > goalDays){
+          showCertificate();
+          return;
+        }
+      } else {
+        currentDay = 1;
+      }
+
+      document.getElementById("programArea").style.display = "block";
+      loadStage();
+      requestNotificationPermission();
+    }
+
+    function loadStage() {
+      currentStage = 0;
+      currentCount = 0;
+      document.getElementById("dayProgress").innerText = `اليوم ${currentDay} من ${goalDays}`;
+      document.getElementById("stageTitle").innerText = stages[currentStage].title;
+      document.getElementById("dhikrText").innerText = stages[currentStage].text;
+      updateCounter();
+      updateProgressBar();
+    }
+
+    function incrementDhikr() {
+      currentCount++;
+      updateCounter();
+      updateProgressBar();
+      if(currentCount >= stages[currentStage].count) {
+        alert("🎉 أحسنت! أنهيت " + stages[currentStage].title);
+        currentStage++;
+        if(currentStage < stages.length) {
+          currentCount = 0;
+          document.getElementById("stageTitle").innerText = stages[currentStage].title;
+          document.getElementById("dhikrText").innerText = stages[currentStage].text;
+          updateCounter();
+          updateProgressBar();
+        } else {
+          finishDay();
+        }
+      }
+    }
+
+    function updateCounter() {
+      document.getElementById("counter").innerText = `${currentCount} / ${stages[currentStage].count}`;
+    }
+
+    function updateProgressBar() {
+      let percent = (currentCount / stages[currentStage].count) * 100;
+      document.getElementById("progressBar").style.width = percent + "%";
+    }
+
+    function finishDay(){
+      alert("✅ ما شاء الله! أنهيت ورد اليوم بالكامل.");
+      currentDay++;
+      localStorage.setItem("dhikrProgress", JSON.stringify({username, goalDays, currentDay}));
+      if(currentDay > goalDays){
+        showCertificate();
+      } else {
+        loadStage();
+      }
+    }
+
+    function showCertificate() {
+      document.getElementById("programArea").style.display = "none";
+      let cert = document.getElementById("certificate");
+      cert.style.display = "block";
+      cert.innerHTML = `
+        <h2>شهادة إتمام ورد سيد الاستغفار</h2>
+        <p>تهنئ إدارة البرنامج</p>
+        <p><strong>${username}</strong></p>
+        <p>على التزامه بورد سيد الاستغفار لمدة ${goalDays} يومًا كاملة</p>
+        <p>بتاريخ: ${new Date().toLocaleDateString('ar-EG')}</p>
+        <div class="seal">مختوم من جروب<br>القائد أحمد و محمد</div>
+        <button onclick="downloadCertificate()">📜 تحميل الشهادة</button>
+      `;
+    }
+
+    async function downloadCertificate() {
+      const { jsPDF } = window.jspdf;
+      let cert = document.getElementById("certificate");
+      const canvas = await html2canvas(cert);
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF("p", "mm", "a4");
+      const imgProps = pdf.getImageProperties(imgData);
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`شهادة_${username}.pdf`);
+    }
+
+    function requestNotificationPermission(){
+      if("Notification" in window){
+        Notification.requestPermission().then(permission => {
+          if(permission === "granted"){
+            scheduleDailyReminder();
+          }
+        });
+      }
+    }
+
+    function scheduleDailyReminder(){
+      setInterval(() => {
+        new Notification("🌿 تذكير ورد سيد الاستغفار", {
+          body: "لا تنس وردك اليومي 🌸",
+          icon: "https://cdn-icons-png.flaticon.com/512/3106/3106960.png"
+        });
+      }, 86400000);
+    }
+  </script>
+</body>
+</html>
